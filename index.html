@@ -105,5 +105,16 @@
   <div id="fps">-- fps</div>
 
   <script type="module" src="js/main.js"></script>
+  <script>
+    // Always-fresh files (see sw.js). On the very first install the page may have loaded
+    // stale cached files, so reload once as soon as the service worker takes control.
+    if ('serviceWorker' in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) location.reload();
+      });
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
 </body>
 </html>

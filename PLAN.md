@@ -53,6 +53,7 @@ changed independently later.
    - ✅ Touch debug overlay; hit detection by nearest cell (no dead gaps), finger-bounce filter
    - ✅ Mode: Bubble wrap (overrides shape/color; inflated bubbles to pop, synthesized pop sound)
    - ✅ Online play (2–6 players, each on own device) — see "Online play" below
+   - ✅ Service worker (`sw.js`): always loads the latest files after a deploy (bypasses GitHub Pages' 10-min cache); offline fallback
 4. ⬜ Decide: is web fast enough? (If sound latency is a problem → consider Godot)
 5. ⬜ Iterate on mechanics & graphics (more settings: duration, grid size, difficulty, themes…)
 6. ⬜ Optional: package as Android app (Capacitor) / PWA "Add to Home screen"
