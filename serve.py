@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Local dev server for the prototype.
+
+- Serves this folder on all network interfaces (so the tablet can reach it over Wi-Fi).
+- Disables caching, so the tablet always gets the latest code after a refresh.
+- Prints the URL to open on the tablet.
+
+Usage: python3 serve.py [port]
+"""
+import http.server
+import os
+import socket
+import sys
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+
+class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+def lan_ip():
+    # Finds the IP of the network interface used for the local network.
+    # (UDP "connect" sends no packets.)
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
+if __name__ == "__main__":
+    ip = lan_ip()
+    print(f"On this Mac:    http://localhost:{PORT}")
+    if ip:
+        print(f"On the tablet:  http://{ip}:{PORT}   (same Wi-Fi)")
+    print("Ctrl+C to stop.", flush=True)
+    with http.server.ThreadingHTTPServer(("0.0.0.0", PORT), NoCacheHandler) as httpd:
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass

@@ -1,0 +1,76 @@
+# Reaction Lights — Prototype Plan
+
+## Goal
+Fast prototype to verify that a **web app in Chrome on a Samsung Galaxy Tab S7 (12.4")** can handle
+fast, multi-finger tapping with instant visual + sound feedback — including **two players at once**.
+
+## Agreed decisions
+| Topic | Decision |
+|---|---|
+| Technology | Plain web app: HTML + CSS + JavaScript (ES modules), no build step, no dependencies |
+| Delivery | Runs in the tablet's Chrome browser (installable app via Capacitor later, if needed) |
+| Orientation | Portrait only |
+| Hit registration | On **touch-down** (`pointerdown`), not on release |
+| Miss (tap unlit light) | Costs 1 point (score never goes below 0) |
+| Round length | 60 seconds, preceded by a 3-2-1 countdown |
+| 1 player | Full screen, grid 4 columns × 6 rows |
+| 2 players | Screen split top/bottom, players sit **opposite** each other; top half rotated 180°; each has own 6 × 4 grid, own score, own light |
+| Sound | Synthesized with Web Audio API (no audio files → lowest latency); different pitch per player; miss sound |
+| Debug | FPS overlay, top-left corner, always on for now |
+| Settings | Popup from main menu; one setting for now: Sound on/off (saved in localStorage) |
+
+## Architecture
+```
+index.html        screens: menu, game, settings popup, rotate warning, fps overlay
+css/style.css     all visuals (easy to restyle later)
+js/config.js      tunable game parameters (duration, grid sizes, penalty...)
+js/settings.js    persistent user settings (localStorage)
+js/audio.js       Web Audio sound effects
+js/board.js       one player's grid: lights, hit/miss logic, score
+js/fps.js         FPS meter
+js/main.js        screen flow: menu → countdown → play → results
+serve.py          local dev server (no caching, prints tablet URL)
+```
+Rules (board.js / config.js), visuals (style.css) and sounds (audio.js) are separated so each can be
+changed independently later.
+
+### Performance choices
+- `pointerdown` events with `touch-action: none` → no 300 ms tap delay, no scrolling/zooming, true multi-touch.
+- DOM grid with class toggling + Web Animations API (no layout thrash).
+- Timer runs on `requestAnimationFrame` + `performance.now()`; DOM only updated when the second changes.
+- Fullscreen + portrait lock requested when a game starts.
+
+## Milestones
+1. ✅ Plan agreed (this file)
+2. ✅ First implementation: menu, settings popup, 1P and 2P modes, countdown, results, FPS overlay
+3. ⬜ Test on the Tab S7: responsiveness, sound latency, 2-player simultaneous tapping
+4. ⬜ Decide: is web fast enough? (If sound latency is a problem → consider Godot)
+5. ⬜ Iterate on mechanics & graphics (more settings: duration, grid size, difficulty, themes…)
+6. ⬜ Optional: package as Android app (Capacitor) / PWA "Add to Home screen"
+
+## Testing
+### On the Mac (VS Code)
+1. In the VS Code terminal: `python3 serve.py`
+2. Open http://localhost:8000 in Chrome → DevTools (F12) → device toolbar (Ctrl/Cmd+Shift+M) →
+   pick a tablet size in portrait.
+   (Mouse = one touch at a time; real multi-touch needs the device.)
+
+### On the Tab S7 (Wi-Fi — simplest)
+1. Mac and tablet on the same Wi-Fi.
+2. `python3 serve.py` — it prints a URL like `http://192.168.x.x:8000`.
+3. Open that URL in Chrome on the tablet. (Allow incoming connections if macOS firewall asks.)
+4. Optional: Chrome menu → "Add to Home screen" for an app-like icon.
+
+### On the Tab S7 (USB — for debugging)
+1. Tablet: Settings → About tablet → Software information → tap "Build number" 7× → Developer options →
+   enable **USB debugging**.
+2. Connect by USB, accept the prompt on the tablet.
+3. Mac Chrome: open `chrome://inspect/#devices` → **Port forwarding**: `8000 → localhost:8000`.
+4. Tablet Chrome: open `http://localhost:8000`. Click "inspect" on the Mac for live console/performance tools.
+
+## What to evaluate on the device
+- Does every tap register immediately, even when tapping very fast?
+- Is sound delay noticeable?
+- FPS stays at 60/120 during play?
+- 2 players hammering at the same time: any missed or cross-interfering touches?
+- Palm/edge touches or Android gestures interfering?

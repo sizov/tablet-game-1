@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Reaction Lights</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Main menu -->
+  <div id="menu" class="screen">
+    <button id="open-settings" class="icon-btn" aria-label="Settings">⚙</button>
+    <h1>Reaction Lights</h1>
+    <p class="subtitle">Hit the lit circle as fast as you can</p>
+    <button class="btn primary" data-start="1">1 Player</button>
+    <button class="btn" data-start="2">2 Players</button>
+  </div>
+
+  <!-- Game (panels are built by JS) -->
+  <div id="game" class="screen hidden"></div>
+
+  <!-- Settings popup -->
+  <div id="settings" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>Settings</h2>
+      <label class="setting-row">
+        <span>Sound</span>
+        <input id="sound-toggle" type="checkbox" class="toggle">
+      </label>
+      <button id="close-settings" class="btn primary">Close</button>
+    </div>
+  </div>
+
+  <div id="rotate-warning">Please rotate the tablet to portrait</div>
+  <div id="fps">-- fps</div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
