@@ -31,13 +31,20 @@
         <input id="sound-toggle" type="checkbox" class="toggle">
       </label>
       <div class="setting-row">
+        <span>Mode</span>
+        <div class="segmented" data-setting="mode">
+          <button data-value="lights">Lights</button>
+          <button data-value="bubble">Bubble wrap</button>
+        </div>
+      </div>
+      <div class="setting-row lights-only">
         <span>Light shape</span>
         <div class="segmented" data-setting="shape">
           <button data-value="circle">● Circles</button>
           <button data-value="square">■ Squares</button>
         </div>
       </div>
-      <div class="setting-row">
+      <div class="setting-row lights-only">
         <span>Light color</span>
         <div class="segmented" data-setting="color">
           <button data-value="single">Single</button>
@@ -45,7 +52,7 @@
         </div>
       </div>
       <div class="setting-row">
-        <span>Lights at once</span>
+        <span>Lights / bubbles at once</span>
         <div class="segmented" data-setting="lights">
           <button data-value="1">1</button>
           <button data-value="2">2</button>

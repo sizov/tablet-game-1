@@ -2,6 +2,7 @@
 const KEY = 'reaction-lights-settings';
 const DEFAULTS = {
   sound: true,
+  mode: 'lights', // 'lights' | 'bubble' (bubble wrap: overrides shape and color)
   shape: 'square', // 'circle' | 'square'
   color: 'random', // 'single' (player color) | 'random'
   lights: 2, // how many lights are on at the same time (1-4)

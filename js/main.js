@@ -49,8 +49,9 @@ $('#close-settings').addEventListener('click', () => settingsEl.classList.add('h
 settingsEl.addEventListener('click', (e) => {
   if (e.target === settingsEl) settingsEl.classList.add('hidden'); // tap outside closes
 });
-// Segmented choices (shape, color): <div class="segmented" data-setting="key"><button data-value>
+// Segmented choices (mode, shape, color, lights): <div class="segmented" data-setting="key"><button data-value>
 function refreshSegmented() {
+  settingsEl.classList.toggle('bubble-mode', settings.mode === 'bubble');
   settingsEl.querySelectorAll('.segmented').forEach((group) => {
     group.querySelectorAll('button').forEach((b) =>
       b.classList.toggle('active', String(settings[group.dataset.setting]) === b.dataset.value)
@@ -65,7 +66,7 @@ settingsEl.addEventListener('click', (e) => {
   settings[btn.closest('.segmented').dataset.setting] = /^\d+$/.test(value) ? Number(value) : value;
   saveSettings();
   refreshSegmented();
-  updateMenuBest(); // records depend on shape and number of lights
+  updateMenuBest(); // records depend on mode, shape and number of lights
 });
 touchDebugToggle.addEventListener('change', () => {
   settings.touchDebug = touchDebugToggle.checked;
@@ -110,11 +111,12 @@ function buildPanel(index, grid, flipped) {
   p.board = new Board(panel.querySelector('.board'), {
     ...grid,
     missPenalty: CONFIG.missPenalty,
-    shape: settings.shape,
-    colors: settings.color === 'random' ? CONFIG.randomColors : null,
+    shape: currentShape(),
+    colors: settings.mode !== 'bubble' && settings.color === 'random' ? CONFIG.randomColors : null,
     litCount: settings.lights,
     onHit: (score) => {
-      sounds.hit(index);
+      if (settings.mode === 'bubble') sounds.pop();
+      else sounds.hit(index);
       showScore(p, score);
     },
     onTap: reportTap,
@@ -174,8 +176,10 @@ function beginPlay() {
   rafId = requestAnimationFrame(loop);
 }
 
-function loop(now) {
-  const remaining = Math.max(0, (endTime - now) / 1000);
+function loop() {
+  // performance.now(), not the rAF timestamp: the rAF timestamp is the frame start and can be
+  // slightly earlier than when endTime was set, which would briefly show 31s.
+  const remaining = Math.max(0, (endTime - performance.now()) / 1000);
   const sec = Math.ceil(remaining);
   if (sec !== lastShownSec) {
     lastShownSec = sec;
@@ -244,7 +248,12 @@ function resetRound() {
 // ---------- Helpers ----------
 function currentMode(count = playerCount) {
   const grid = count === 1 ? CONFIG.onePlayerGrid : CONFIG.twoPlayerGrid;
-  return { players: count, durationSec: CONFIG.durationSec, ...grid, shape: settings.shape, lights: settings.lights };
+  return { players: count, durationSec: CONFIG.durationSec, ...grid, shape: currentShape(), lights: settings.lights };
+}
+
+// Bubble wrap mode overrides the shape (and color) settings.
+function currentShape() {
+  return settings.mode === 'bubble' ? 'bubble' : settings.shape;
 }
 
 function showScore(p, score) {

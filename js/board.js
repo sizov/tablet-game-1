@@ -31,6 +31,7 @@ export class Board {
   build() {
     this.el.innerHTML = '';
     this.el.classList.toggle('shape-square', this.shape === 'square');
+    this.el.classList.toggle('bubble', this.shape === 'bubble');
     this.el.style.gridTemplateColumns = `repeat(${this.cols}, 1fr)`;
     this.el.style.gridTemplateRows = `repeat(${this.rows}, 1fr)`;
     const count = this.cols * this.rows;
@@ -71,6 +72,13 @@ export class Board {
     }
     cell.classList.add('on');
     this.lit.add(i);
+    if (this.shape === 'bubble') {
+      // inflate
+      cell.firstChild.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1)' }], {
+        duration: 130,
+        easing: 'cubic-bezier(.3,1.6,.6,1)',
+      });
+    }
   }
 
   turnOff(i) {
@@ -109,7 +117,7 @@ export class Board {
     return best;
   }
 
-  // Circles: only a touch inside the circle counts. Squares: the whole area counts.
+  // Circles: only a touch inside the circle counts. Squares and bubbles: the whole area counts.
   isInsideLight(i, x, y) {
     if (this.shape !== 'circle') return true;
     const r = this.cells[i].getBoundingClientRect();
@@ -144,10 +152,18 @@ export class Board {
       this.lastHitCell = i;
       this.lastHitTime = e.timeStamp;
       this.turnOff(i);
-      light.animate(
-        [{ transform: 'scale(1.18)', background: '#ffffff' }, { transform: 'scale(1)' }],
-        { duration: 140, easing: 'ease-out' }
-      );
+      if (this.shape === 'bubble') {
+        // pop: squash quickly, then settle flat
+        light.animate(
+          [{ transform: 'scale(1.08)' }, { transform: 'scale(.82)' }, { transform: 'scale(1)' }],
+          { duration: 160, easing: 'ease-out' }
+        );
+      } else {
+        light.animate(
+          [{ transform: 'scale(1.18)', background: '#ffffff' }, { transform: 'scale(1)' }],
+          { duration: 140, easing: 'ease-out' }
+        );
+      }
       this.lightNext(i);
       this.onTap(e, 'hit');
       this.onHit(this.score);

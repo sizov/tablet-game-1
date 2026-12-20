@@ -50,6 +50,8 @@ changed independently later.
    - ✅ Settings: light shape (circles — hit only inside the circle / squares — whole cell is the hit area)
    - ✅ Settings: light color (single player color / random color per light)
    - ✅ Settings: lights at once (1–4, default 2); default: 30 s rounds, random-colored squares
+   - ✅ Touch debug overlay; hit detection by nearest cell (no dead gaps), finger-bounce filter
+   - ✅ Mode: Bubble wrap (overrides shape/color; inflated bubbles to pop, synthesized pop sound)
 4. ⬜ Decide: is web fast enough? (If sound latency is a problem → consider Godot)
 5. ⬜ Iterate on mechanics & graphics (more settings: duration, grid size, difficulty, themes…)
 6. ⬜ Optional: package as Android app (Capacitor) / PWA "Add to Home screen"
