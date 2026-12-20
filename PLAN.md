@@ -56,7 +56,8 @@ changed independently later.
    - ✅ Service worker (`sw.js`): always loads the latest files after a deploy (bypasses GitHub Pages' 10-min cache); offline fallback
 4. ⬜ Decide: is web fast enough? (If sound latency is a problem → consider Godot)
 5. ⬜ Iterate on mechanics & graphics (more settings: duration, grid size, difficulty, themes…)
-6. ⬜ Optional: package as Android app (Capacitor) / PWA "Add to Home screen"
+6. ✅ Installable app (PWA): `manifest.webmanifest` + icons; fullscreen, portrait, own home-screen icon; "⬇ Install app" button on the menu when Chrome allows it
+   - ✅ Back-swipe guard during games; real-viewport height fix for phones (`js/viewport.js`)
 
 ## Online play
 - **Tech:** messages relayed through a free public MQTT server over secure WebSockets

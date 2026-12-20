@@ -8,6 +8,7 @@ import { startFpsMeter } from './fps.js';
 import { getBest, submitScore } from './scores.js';
 import { VERSION } from './version.js';
 import { initViewport, initBackGuard, setBackGuard } from './viewport.js';
+import { initInstall, isInstalledApp } from './install.js';
 import { initTouchDebug, setTouchDebug, resetTouchStats, reportTap } from './touchdebug.js';
 import { initOnline, reportScore as reportOnlineScore, leaveOnline, hostStart, isOnlineHost, escapeHtml } from './online.js';
 
@@ -34,6 +35,7 @@ let bestAtStart = 0;
 
 // ---------- Setup ----------
 initViewport();
+initInstall($('#install-app'));
 initBackGuard(() => showToast('Back is disabled during the game. Use ⌂ to leave.'));
 startFpsMeter($('#fps-value'));
 $('#app-version').textContent = VERSION;
@@ -466,7 +468,7 @@ function seededRandom(s) {
 
 function enterFullscreen() {
   const el = document.documentElement;
-  if (document.fullscreenElement || !el.requestFullscreen) return;
+  if (isInstalledApp() || document.fullscreenElement || !el.requestFullscreen) return; // installed app is already fullscreen
   el.requestFullscreen({ navigationUI: 'hide' })
     .then(() => screen.orientation?.lock?.('portrait')?.catch(() => {}))
     .catch(() => {});
