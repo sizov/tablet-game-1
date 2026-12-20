@@ -5,7 +5,7 @@
 //   guest → host : hello {name} · score {score, final}
 //   host → guest : lobby {players, rules, code} · start {rules, seed, players}
 //                  scores {scores} · full · busy · closed
-import { hostRoom, joinRoom, normalizeCode } from './net.js';
+import { hostRoom, joinRoom, normalizeCode, networkCheck, describeNetworkCheck } from './net.js';
 import { settings, saveSettings } from './settings.js';
 
 const MAX_PLAYERS = 6;
@@ -27,6 +27,7 @@ let rules = null;
 let playing = false; // host: a round is in progress (no joining)
 let broadcastTimer = 0;
 let busy = false; // creating/joining in progress
+let attempts = new Map(); // host diagnostics: guest id -> 'connecting' | 'failed'
 
 export function initOnline(h) {
   hooks = h;
@@ -76,7 +77,8 @@ async function create() {
   hooks.prepare(); // user gesture: unlock audio + fullscreen
   setStatus('Creating game…');
   try {
-    room = await hostRoom({ onJoin: hostOnJoin, onMessage: hostOnMessage, onLeave: hostOnLeave });
+    attempts = new Map();
+    room = await hostRoom({ onJoin: hostOnJoin, onMessage: hostOnMessage, onLeave: hostOnLeave, onAttempt: hostOnAttempt });
     role = 'host';
     myId = 'host';
     code = room.code;
@@ -101,13 +103,19 @@ async function join() {
   hooks.prepare();
   setStatus('Connecting…');
   try {
-    room = await joinRoom(c, { onMessage: guestOnMessage, onClose: () => closedByHost('Lost connection to the host.') });
+    room = await joinRoom(c, {
+      onMessage: guestOnMessage,
+      onClose: () => closedByHost('Lost connection to the host.'),
+      onProgress: (text) => setStatus(text),
+    });
     role = 'guest';
     code = c;
     room.send({ t: 'hello', name: myName() });
     setStatus('Joined. Waiting for the lobby…');
   } catch (err) {
-    setStatus(err.message, true);
+    setStatus(`${err.message}\nRunning a network check…`, true);
+    const check = await networkCheck();
+    setStatus(`${err.message}\n${describeNetworkCheck(check)}`, true);
   } finally {
     busy = false;
   }
@@ -160,6 +168,12 @@ function hostOnMessage(id, msg) {
     scores[id] = { score: Number(msg.score) || 0, final: !!msg.final, left: false };
     scheduleBroadcast();
   }
+}
+
+function hostOnAttempt(id, state) {
+  if (state === 'open') attempts.delete(id);
+  else attempts.set(id, state);
+  renderLobby();
 }
 
 function hostOnLeave(id) {
@@ -278,7 +292,12 @@ function renderLobby() {
         }</li>`
     )
     .join('');
-  $('#lobby-count').textContent = `${players.length} / ${MAX_PLAYERS} players`;
+  const connecting = [...attempts.values()].filter((s) => s === 'connecting').length;
+  const failed = [...attempts.values()].filter((s) => s === 'failed').length;
+  $('#lobby-count').textContent =
+    `${players.length} / ${MAX_PLAYERS} players` +
+    (role === 'host' && connecting ? ` · ${connecting} connecting…` : '') +
+    (role === 'host' && failed ? ` · ${failed} failed to connect` : '');
   $('#lobby-start').classList.toggle('hidden', role !== 'host');
 }
 

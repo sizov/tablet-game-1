@@ -344,7 +344,7 @@ input[type="text"]:focus { outline: none; border-color: #1f8fff; }
 .join-row { display: flex; gap: 2vmin; }
 #join-code { width: 30vmin; text-align: center; letter-spacing: .3em; text-transform: uppercase; }
 .join-row .btn { min-width: 0; }
-.status { font-size: 3.5vmin; min-height: 1.4em; max-width: 80vmin; opacity: .85; }
+.status { font-size: 3.5vmin; min-height: 1.4em; max-width: 85vmin; opacity: .85; white-space: pre-line; }
 .status.error { color: #ff6b6b; }
 
 .lobby-label { font-size: 3.5vmin; opacity: .7; }
