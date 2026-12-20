@@ -1,7 +1,10 @@
 // One player's grid of lights. Handles hit/miss logic and score.
 
+// A second touch on the light you just hit, within this time, is a finger bounce, not a real tap.
+const BOUNCE_MS = 90;
+
 export class Board {
-  constructor(el, { cols, rows, missPenalty = 1, shape = 'circle', colors = null, litCount = 1, onHit, onMiss }) {
+  constructor(el, { cols, rows, missPenalty = 1, shape = 'circle', colors = null, litCount = 1, onHit, onMiss, onTap }) {
     this.el = el;
     this.cols = cols;
     this.rows = rows;
@@ -12,8 +15,11 @@ export class Board {
     this.litCount = Math.max(1, Math.min(litCount, cols * rows - 1)); // lights on at the same time
     this.onHit = onHit || (() => {});
     this.onMiss = onMiss || (() => {});
+    this.onTap = onTap || (() => {}); // debug: (event, 'hit'|'miss'|'gap'|'out'|'idle')
     this.score = 0;
     this.lit = new Set(); // indices of lit cells
+    this.lastHitCell = -1;
+    this.lastHitTime = -Infinity;
     this.running = false;
     this.cells = [];
 
@@ -84,13 +90,32 @@ export class Board {
     return c;
   }
 
-  // Circles: only a touch inside the circle counts. Squares: the whole light counts.
-  isInsideLight(light, e) {
+  // Which cell does this touch belong to? Nearest cell center wins, so the gaps between
+  // lights are split down the middle and every point on the board belongs to some light.
+  // Uses the cells' layout boxes (not the animated lights), so flash animations can't interfere.
+  cellAt(x, y) {
+    let best = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < this.cells.length; i++) {
+      const r = this.cells[i].getBoundingClientRect();
+      const dx = x - (r.left + r.width / 2);
+      const dy = y - (r.top + r.height / 2);
+      const d = dx * dx + dy * dy;
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  // Circles: only a touch inside the circle counts. Squares: the whole area counts.
+  isInsideLight(i, x, y) {
     if (this.shape !== 'circle') return true;
-    const r = light.getBoundingClientRect();
-    const radius = r.width / 2;
-    const dx = e.clientX - (r.left + radius);
-    const dy = e.clientY - (r.top + r.height / 2);
+    const r = this.cells[i].getBoundingClientRect();
+    const radius = this.cells[i].firstChild.offsetWidth / 2; // layout size, ignores animation scale
+    const dx = x - (r.left + r.width / 2);
+    const dy = y - (r.top + r.height / 2);
     return dx * dx + dy * dy <= radius * radius;
   }
 
@@ -105,21 +130,26 @@ export class Board {
 
   handlePointer(e) {
     e.preventDefault();
-    if (!this.running) return;
-    const cell = e.target.closest('.cell');
-    if (!cell) return; // tapped the gap between lights: ignore
-    const i = Number(cell.dataset.i);
-    const light = cell.firstChild;
-    if (!this.isInsideLight(light, e)) return; // next to the circle: ignore, like a gap
+    if (!this.running) return this.onTap(e, 'idle');
+    const i = this.cellAt(e.clientX, e.clientY);
+    if (i < 0) return this.onTap(e, 'gap');
+    if (!this.isInsideLight(i, e.clientX, e.clientY)) return this.onTap(e, 'out'); // beside a circle
+    if (i === this.lastHitCell && e.timeStamp - this.lastHitTime < BOUNCE_MS) {
+      return this.onTap(e, 'bounce');
+    }
+    const light = this.cells[i].firstChild;
 
     if (this.lit.has(i)) {
       this.score += 1;
+      this.lastHitCell = i;
+      this.lastHitTime = e.timeStamp;
       this.turnOff(i);
       light.animate(
         [{ transform: 'scale(1.18)', background: '#ffffff' }, { transform: 'scale(1)' }],
         { duration: 140, easing: 'ease-out' }
       );
       this.lightNext(i);
+      this.onTap(e, 'hit');
       this.onHit(this.score);
     } else {
       this.score = Math.max(0, this.score - this.missPenalty);
@@ -127,6 +157,7 @@ export class Board {
         [{ background: '#ff3b3b', transform: 'scale(.92)' }, { transform: 'scale(1)' }],
         { duration: 220, easing: 'ease-out' }
       );
+      this.onTap(e, 'miss');
       this.onMiss(this.score);
     }
   }

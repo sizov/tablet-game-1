@@ -5,12 +5,14 @@ import { unlockAudio, setSoundEnabled, sounds } from './audio.js';
 import { Board } from './board.js';
 import { startFpsMeter } from './fps.js';
 import { getBest, submitScore } from './scores.js';
+import { initTouchDebug, setTouchDebug, resetTouchStats, reportTap } from './touchdebug.js';
 
 const $ = (sel) => document.querySelector(sel);
 const menuEl = $('#menu');
 const gameEl = $('#game');
 const settingsEl = $('#settings');
 const soundToggle = $('#sound-toggle');
+const touchDebugToggle = $('#touchdebug-toggle');
 
 let players = []; // [{ panel, board, scoreEl, timeEl, overlay }]
 let playerCount = 1;
@@ -24,6 +26,8 @@ let bestAtStart = 0;
 startFpsMeter($('#fps'));
 setSoundEnabled(settings.sound);
 soundToggle.checked = settings.sound;
+touchDebugToggle.checked = settings.touchDebug;
+initTouchDebug(settings.touchDebug);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 updateMenuBest();
 
@@ -62,6 +66,11 @@ settingsEl.addEventListener('click', (e) => {
   saveSettings();
   refreshSegmented();
   updateMenuBest(); // records depend on shape and number of lights
+});
+touchDebugToggle.addEventListener('change', () => {
+  settings.touchDebug = touchDebugToggle.checked;
+  saveSettings();
+  setTouchDebug(settings.touchDebug);
 });
 soundToggle.addEventListener('change', () => {
   settings.sound = soundToggle.checked;
@@ -108,6 +117,7 @@ function buildPanel(index, grid, flipped) {
       sounds.hit(index);
       showScore(p, score);
     },
+    onTap: reportTap,
     onMiss: (score) => {
       sounds.miss();
       showScore(p, score);
@@ -120,6 +130,7 @@ function startGame(count) {
   unlockAudio();
   enterFullscreen();
   resetRound();
+  resetTouchStats();
 
   playerCount = count;
   bestAtStart = getBest(currentMode());
