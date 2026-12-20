@@ -28,31 +28,49 @@ export function initViewport() {
 }
 
 // ---------- 2. Back-gesture guard ----------
+// Two layers, both topped up on every tap (Chrome only honours them after a user gesture, and
+// players tap constantly):
+//  - spare history entries: each back swipe only removes one of them (up to MAX_ENTRIES in a row)
+//  - CloseWatcher (Chrome 120+): Android's back gesture closes a watcher instead of navigating
+const MAX_ENTRIES = 5;
+const MAX_WATCHERS = 3;
+
 let guarded = false; // a guarded screen is showing
-let armed = false; // our extra history entry is in place
-let ignoreNextPop = false;
+let entries = 0; // our spare history entries currently in place
+let ignorePops = 0;
+let watchers = [];
 let onBlockedBack = () => {};
 
 function arm() {
-  if (!guarded || armed) return;
-  history.pushState({ backGuard: true }, '');
-  armed = true;
+  if (!guarded) return;
+  if (entries < MAX_ENTRIES) {
+    history.pushState({ backGuard: true }, '');
+    entries++;
+  }
+  if ('CloseWatcher' in window && watchers.length < MAX_WATCHERS) {
+    try {
+      const w = new window.CloseWatcher();
+      w.onclose = () => {
+        watchers = watchers.filter((x) => x !== w);
+        if (guarded) onBlockedBack();
+      };
+      watchers.push(w);
+    } catch {}
+  }
 }
 
 export function initBackGuard(onBlocked) {
   onBlockedBack = onBlocked;
   window.addEventListener('popstate', () => {
-    if (ignoreNextPop) {
-      ignoreNextPop = false;
+    if (ignorePops > 0) {
+      ignorePops--;
       return;
     }
-    if (armed) {
-      armed = false;
+    if (entries > 0) {
+      entries--;
       if (guarded) onBlockedBack();
     }
   });
-  // Re-arm on the next tap. Chrome only honours history entries added after a user gesture,
-  // and players tap constantly, so the guard is back in place almost immediately.
   window.addEventListener('pointerup', arm, true);
   window.addEventListener('touchend', arm, true);
 }
@@ -62,10 +80,14 @@ export function setBackGuard(on) {
   guarded = on;
   if (on) {
     arm();
-  } else if (armed) {
-    // Leaving the game normally: remove our extra entry so "back" works as usual on the menu.
-    armed = false;
-    ignoreNextPop = true;
-    history.back();
+    return;
+  }
+  // Leaving the game normally: remove our guards so "back" works as usual on the menu.
+  watchers.forEach((w) => w.destroy());
+  watchers = [];
+  if (entries > 0) {
+    ignorePops = 1;
+    history.go(-entries);
+    entries = 0;
   }
 }
