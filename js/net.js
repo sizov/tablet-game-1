@@ -1,14 +1,33 @@
-// Networking layer: device-to-device connections with PeerJS (WebRTC).
-// The free public PeerJS server only introduces devices; game messages then go directly
-// between devices. Everything network-specific lives here, so this file can be replaced
-// (e.g. with Firebase/Supabase) without touching the game.
+// Networking layer: messages are relayed through a free public MQTT server (over secure
+// WebSockets, like a normal website connection). Unlike direct device-to-device connections,
+// this works on practically any network: no NAT, router or local-network permission issues.
+// Game messages are tiny, so relaying them adds only a little delay, and taps never go over
+// the network anyway.
 //
-// Star topology: the host accepts connections from guests; guests only talk to the host.
+// Everything network-specific lives here; online.js only uses hostRoom() / joinRoom().
+//
+// Topics (per game code):
+//   rlights/v1/<CODE>/host      guests → host
+//   rlights/v1/<CODE>/all       host → all guests
+//   rlights/v1/<CODE>/to/<id>   host → one guest
+//
+// Note: public servers are shared. Anyone who knows a game code could see that game's names
+// and scores. Fine for a prototype; move to a private service (Firebase/Supabase) for real use.
 
-const PREFIX = 'rlights-v1-'; // namespaces our room ids on the shared PeerJS server
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const TOPIC_ROOT = 'rlights/v1';
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L confusion
 const CODE_LENGTH = 4;
-const CONNECT_TIMEOUT_MS = 12000;
+const CONNECT_TIMEOUT_MS = 8000;
+const JOIN_TIMEOUT_MS = 6000; // no reply from the host within this → "no game found"
+const KEEPALIVE_SEC = 10; // a vanished device is noticed after ~1.5x this
+
+// The code also says which server the host is on, so it stays 4 characters.
+function brokerIndexOf(code) {
+  let sum = 0;
+  for (const ch of code) sum += ch.charCodeAt(0);
+  return sum % BROKERS.length;
+}
 
 function randomCode() {
   let code = '';
@@ -16,212 +35,180 @@ function randomCode() {
   return code;
 }
 
+function codeForBroker(index) {
+  for (;;) {
+    const code = randomCode();
+    if (brokerIndexOf(code) === index) return code;
+  }
+}
+
+function randomId() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
 export function normalizeCode(text) {
   return text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
 }
 
-function newPeer(id) {
-  if (!window.Peer) throw new Error('Online play could not load. Check the internet connection.');
-  return id ? new window.Peer(id) : new window.Peer();
-}
+const topics = (code) => {
+  const base = `${TOPIC_ROOT}/${code}`;
+  return { host: `${base}/host`, all: `${base}/all`, to: (id) => `${base}/to/${id}` };
+};
 
-// Resolves when the peer is registered with the PeerJS server.
-function openPeer(peer) {
+// Connect to one broker. Resolves with a connected client, rejects on timeout/error.
+function connect(url, will) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Could not reach the online server.')), CONNECT_TIMEOUT_MS);
-    peer.once('open', () => {
-      clearTimeout(timer);
-      resolve();
+    if (!window.mqtt) return reject(new Error('Online play could not load. Check the internet connection.'));
+    const client = window.mqtt.connect(url, {
+      clientId: 'rl_' + randomId(),
+      keepalive: KEEPALIVE_SEC,
+      clean: true,
+      reconnectPeriod: 2000,
+      connectTimeout: CONNECT_TIMEOUT_MS,
+      will: will && { topic: will.topic, payload: JSON.stringify(will.payload), qos: 1, retain: false },
     });
-    peer.once('error', (err) => {
+    const timer = setTimeout(() => {
+      client.end(true);
+      reject(new Error('Could not reach the online server.'));
+    }, CONNECT_TIMEOUT_MS);
+    client.once('connect', () => {
       clearTimeout(timer);
-      reject(err);
+      resolve(client);
     });
+    client.on('error', () => {}); // handled by the timeout / reconnect logic
   });
 }
 
+const send = (client, topic, payload) => client.publish(topic, JSON.stringify(payload), { qos: 1 });
+
+function parse(buf) {
+  try {
+    return JSON.parse(buf.toString());
+  } catch {
+    return null;
+  }
+}
+
 // Host: create a room with a fresh code.
-// handlers: onJoin(id), onMessage(id, msg), onLeave(id), onAttempt(id, state)
-//   onAttempt: diagnostics — a guest found the room and is connecting ('connecting'), or gave up ('failed')
-export async function hostRoom({ onJoin, onMessage, onLeave, onAttempt = () => {} }) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = randomCode();
-    const peer = newPeer(PREFIX + code);
+// handlers: onJoin(id), onMessage(id, msg), onLeave(id)
+export async function hostRoom({ onJoin, onMessage, onLeave }) {
+  // Try the servers in turn; the code we hand out points at the one that worked.
+  let lastErr;
+  for (let i = 0; i < BROKERS.length; i++) {
+    const code = codeForBroker(i);
+    const t = topics(code);
+    let client;
     try {
-      await openPeer(peer);
+      // If the host vanishes (closed tab, lost Wi-Fi), the server tells everyone.
+      client = await connect(BROKERS[i], { topic: t.all, payload: { msg: { t: 'closed' } } });
     } catch (err) {
-      peer.destroy();
-      if (err.type === 'unavailable-id') continue; // code taken, try another
-      throw new Error(err.message || 'Could not create a game.');
+      lastErr = err;
+      continue;
     }
 
-    const conns = new Map(); // guest id -> connection
-    peer.on('connection', (conn) => {
-      let opened = false;
-      onAttempt(conn.peer, 'connecting');
-      const drop = () => {
-        if (!opened) onAttempt(conn.peer, 'failed');
-        if (conns.delete(conn.peer)) onLeave(conn.peer);
-      };
-      conn.on('open', () => {
-        opened = true;
-        onAttempt(conn.peer, 'open');
-        conns.set(conn.peer, conn);
-        onJoin(conn.peer);
-      });
-      // A guest that never gets through: report it, so the host can see someone tried.
-      setTimeout(() => {
-        if (!opened) onAttempt(conn.peer, 'failed');
-      }, CONNECT_TIMEOUT_MS + 2000);
-      conn.on('data', (msg) => onMessage(conn.peer, msg));
-      conn.on('close', drop);
-      conn.on('error', drop);
+    const guests = new Set();
+    const kicked = new Set();
+    client.subscribe(t.host, { qos: 1 });
+    client.on('message', (_topic, buf) => {
+      const env = parse(buf);
+      if (!env || !env.from || !env.msg || kicked.has(env.from)) return;
+      const { from, msg } = env;
+      if (msg.t === 'knock') {
+        send(client, t.to(from), { msg: { t: 'here' } }); // "yes, this game exists"
+        return;
+      }
+      if (msg.t === 'bye') {
+        if (guests.delete(from)) onLeave(from);
+        return;
+      }
+      if (!guests.has(from)) {
+        guests.add(from);
+        onJoin(from);
+      }
+      onMessage(from, msg);
     });
-    // Losing the PeerJS server doesn't break existing connections, but reconnect so new guests can join.
-    peer.on('disconnected', () => {
-      try {
-        peer.reconnect();
-      } catch {}
-    });
-    peer.on('error', () => {}); // per-guest errors are handled on their connections
 
     return {
       code,
       sendTo(id, msg) {
-        conns.get(id)?.send(msg);
+        send(client, t.to(id), { msg });
       },
       broadcast(msg) {
-        conns.forEach((c) => c.send(msg));
+        send(client, t.all, { msg });
       },
       kick(id) {
-        const c = conns.get(id);
-        conns.delete(id);
-        setTimeout(() => c?.close(), 300); // let a last message (e.g. "full") arrive first
+        guests.delete(id);
+        kicked.add(id);
       },
       close() {
-        setTimeout(() => peer.destroy(), 300);
+        setTimeout(() => client.end(), 300); // let a last message (e.g. "closed") go out first
       },
     };
   }
-  throw new Error('Could not create a game code. Try again.');
+  throw lastErr || new Error('Could not create a game.');
 }
 
 // Guest: join a room by code.
 // handlers: onMessage(msg), onClose(), onProgress(text)
-//   onClose only when the host goes away, not when we leave
+//   onClose only when the connection is lost, not when we leave
 export async function joinRoom(code, { onMessage, onClose, onProgress = () => {} }) {
-  onProgress('Step 1/3: reaching the online server…');
-  const peer = newPeer();
-  try {
-    await openPeer(peer);
-  } catch (err) {
-    peer.destroy();
-    throw new Error(err.message || 'Could not reach the online server.');
-  }
+  const t = topics(code);
+  const id = randomId();
+  onProgress('Step 1/2: reaching the online server…');
+  // If we vanish, the server tells the host we left.
+  const client = await connect(BROKERS[brokerIndexOf(code)], { topic: t.host, payload: { from: id, msg: { t: 'bye' } } });
 
-  onProgress(`Step 2/3: looking for game ${code}…`);
+  onProgress(`Step 2/2: looking for game ${code}…`);
   return new Promise((resolve, reject) => {
-    let opened = false;
+    let joined = false;
     let leaving = false;
-    let lastIce = 'none';
-    const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
 
-    // Watch the direct-connection negotiation (ICE) to show where it gets stuck.
-    const watch = setInterval(() => {
-      const pc = conn.peerConnection;
-      if (!pc) return;
-      lastIce = pc.iceConnectionState;
-      if (lastIce === 'checking' || lastIce === 'new') {
-        onProgress(`Step 3/3: game found, connecting to the host… (${lastIce})`);
-      } else if (lastIce === 'failed') {
-        fail(`Found the game, but couldn't open a direct connection to the host (ICE ${lastIce}).`);
-      }
-    }, 300);
+    const timer = setTimeout(() => {
+      client.end(true);
+      reject(new Error(`No game found with code ${code}. Check the code.`));
+    }, JOIN_TIMEOUT_MS);
 
-    const fail = (message) => {
-      clearTimeout(timer);
-      clearInterval(watch);
-      peer.destroy();
-      reject(new Error(message));
+    const handle = {
+      send(msg) {
+        send(client, t.host, { from: id, msg });
+      },
+      close() {
+        leaving = true;
+        handle.send({ t: 'bye' });
+        setTimeout(() => client.end(), 300);
+      },
     };
-    const timer = setTimeout(
-      () =>
-        fail(
-          lastIce === 'none'
-            ? `No answer from game ${code}. Check the code.`
-            : `Found the game, but couldn't open a direct connection to the host (ICE ${lastIce}).`
-        ),
-      CONNECT_TIMEOUT_MS
-    );
 
-    peer.on('error', (err) => {
-      if (opened) return;
-      fail(err.type === 'peer-unavailable' ? `No game found with code ${code}.` : err.message || 'Connection failed.');
-    });
-    conn.on('open', () => {
-      opened = true;
-      clearTimeout(timer);
-      clearInterval(watch);
-      resolve({
-        send(msg) {
-          conn.send(msg);
-        },
-        close() {
-          leaving = true;
-          peer.destroy();
-        },
-      });
-    });
-    conn.on('data', onMessage);
-    conn.on('close', () => {
-      if (opened && !leaving) onClose();
-    });
-  });
-}
-
-// Diagnostics: which kinds of network paths can this device offer?
-//   local  – address on the local network (needed for same-Wi-Fi connections)
-//   mdns   – local address hidden behind a ".local" name (browser privacy feature)
-//   stun   – public address found via a STUN server (internet path)
-//   relay  – TURN relay server reachable (fallback path)
-export async function networkCheck(timeoutMs = 6000) {
-  const iceServers = window.peerjs?.util?.defaultConfig?.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }];
-  const found = { local: false, mdns: false, stun: false, relay: false };
-  let pc;
-  try {
-    pc = new RTCPeerConnection({ iceServers });
-  } catch {
-    return null; // WebRTC not available in this browser
-  }
-  pc.createDataChannel('check');
-  pc.onicecandidate = (e) => {
-    const c = e.candidate?.candidate || '';
-    if (/ typ host/.test(c)) {
-      found.local = true;
-      if (/\.local/.test(c)) found.mdns = true;
-    }
-    if (/ typ srflx/.test(c)) found.stun = true;
-    if (/ typ relay/.test(c)) found.relay = true;
-  };
-  await pc.setLocalDescription(await pc.createOffer());
-  await new Promise((resolve) => {
-    const t = setTimeout(resolve, timeoutMs);
-    pc.onicegatheringstatechange = () => {
-      if (pc.iceGatheringState === 'complete') {
-        clearTimeout(t);
-        resolve();
+    client.on('message', (_topic, buf) => {
+      const env = parse(buf);
+      if (!env || !env.msg) return;
+      if (env.msg.t === 'here') {
+        if (!joined) {
+          joined = true; // the host answered: the game exists
+          clearTimeout(timer);
+          resolve(handle);
+        }
+        return;
       }
-    };
-  });
-  pc.close();
-  return found;
-}
+      if (joined) onMessage(env.msg);
+    });
 
-export function describeNetworkCheck(f) {
-  if (!f) return 'Network check: this browser does not support direct connections (WebRTC).';
-  const mark = (ok) => (ok ? '✓' : '✗');
-  return (
-    `Network check — local ${mark(f.local)}${f.mdns ? ' (hidden .local)' : ''} · ` +
-    `internet ${mark(f.stun)} · relay ${mark(f.relay)}`
-  );
+    // Losing the server for longer than a short blip counts as losing the game.
+    let lostTimer = 0;
+    client.on('offline', () => {
+      if (!joined || leaving || lostTimer) return;
+      lostTimer = setTimeout(() => {
+        if (!leaving) {
+          client.end(true);
+          onClose();
+        }
+      }, 8000);
+    });
+    client.on('connect', () => {
+      clearTimeout(lostTimer);
+      lostTimer = 0;
+    });
+
+    client.subscribe([t.all, t.to(id)], { qos: 1 }, () => handle.send({ t: 'knock' }));
+  });
 }

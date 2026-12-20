@@ -59,9 +59,13 @@ changed independently later.
 6. ⬜ Optional: package as Android app (Capacitor) / PWA "Add to Home screen"
 
 ## Online play
-- **Tech:** PeerJS (WebRTC). The free public PeerJS server only introduces devices; game messages go
-  device-to-device. No account/server of our own. Network code isolated in `js/net.js` so it can be
-  swapped for Firebase/Supabase if connections fail on some networks (mobile data, strict NATs).
+- **Tech:** messages relayed through a free public MQTT server over secure WebSockets
+  (EMQX, fallback HiveMQ; the 4-char code also encodes which server the host is on).
+  First version used PeerJS (direct WebRTC), but one device on the same Wi-Fi could never connect
+  ("found game, but could not open a direct connection") and PeerJS's public TURN relay no longer
+  exists — so we switched to relaying. Works on practically any network.
+  Network code isolated in `js/net.js`; swap for Firebase/Supabase for production
+  (public servers are shared: anyone knowing a code could see names/scores).
 - **Topology:** star — the host holds the player list and scores and relays them (`js/online.js`).
 - **Flow:** Online → Create game (4-char code) / Join with code → lobby (up to 6) → host taps Start →
   everyone plays on own device → live scores of others shown above the board → ranking → host can
