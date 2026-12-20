@@ -6,6 +6,7 @@ import { unlockAudio, setSoundEnabled, sounds } from './audio.js';
 import { Board } from './board.js';
 import { startFpsMeter } from './fps.js';
 import { getBest, submitScore } from './scores.js';
+import { VERSION } from './version.js';
 import { initTouchDebug, setTouchDebug, resetTouchStats, reportTap } from './touchdebug.js';
 import { initOnline, reportScore as reportOnlineScore, leaveOnline, hostStart, isOnlineHost, escapeHtml } from './online.js';
 
@@ -31,7 +32,8 @@ let timers = [];
 let bestAtStart = 0;
 
 // ---------- Setup ----------
-startFpsMeter($('#fps'));
+startFpsMeter($('#fps-value'));
+$('#app-version').textContent = VERSION;
 setSoundEnabled(settings.sound);
 soundToggle.checked = settings.sound;
 touchDebugToggle.checked = settings.touchDebug;
