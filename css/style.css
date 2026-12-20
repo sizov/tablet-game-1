@@ -313,3 +313,84 @@ h1 { font-size: 9vmin; letter-spacing: .03em; }
     0 1.5cqmin 3cqmin rgba(0, 0, 0, .45),
     0 0 0 1px rgba(255, 255, 255, .35);
 }
+
+/* ---------- Online: create/join + lobby ---------- */
+#online, #lobby {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5vmin;
+  padding: 6vmin;
+  text-align: center;
+}
+#online h1 { font-size: 8vmin; margin-bottom: 2vmin; }
+.icon-btn.back { left: 3vmin; right: auto; }
+input[type="text"] {
+  font: inherit;
+  font-size: 5vmin;
+  padding: 2vmin 3vmin;
+  border-radius: 2vmin;
+  border: 2px solid #2a3140;
+  background: #11151c;
+  color: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+input[type="text"]:focus { outline: none; border-color: #1f8fff; }
+.field { display: flex; flex-direction: column; gap: 1.5vmin; font-size: 3.5vmin; opacity: .9; }
+.field input { width: 55vmin; text-align: center; }
+.or { font-size: 3.5vmin; opacity: .6; margin-top: 2vmin; }
+.join-row { display: flex; gap: 2vmin; }
+#join-code { width: 30vmin; text-align: center; letter-spacing: .3em; text-transform: uppercase; }
+.join-row .btn { min-width: 0; }
+.status { font-size: 3.5vmin; min-height: 1.4em; max-width: 80vmin; opacity: .85; }
+.status.error { color: #ff6b6b; }
+
+.lobby-label { font-size: 3.5vmin; opacity: .7; }
+.lobby-code { font-size: 18vmin; font-weight: 800; letter-spacing: .12em; color: #19e3ff; line-height: 1; }
+.lobby-hint { font-size: 3.5vmin; opacity: .8; }
+.lobby-rules { font-size: 3.5vmin; padding: 1.5vmin 3vmin; border-radius: 2vmin; background: #161a22; }
+.lobby-count { font-size: 3.5vmin; opacity: .6; margin-top: 2vmin; }
+.lobby-players {
+  list-style: none;
+  font-size: 5vmin;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5vmin;
+  min-height: 30vmin;
+}
+.tag { font-size: 2.8vmin; padding: .4vmin 1.5vmin; border-radius: 1vmin; background: #2a3140; vertical-align: middle; }
+.tag.you { background: #1f8fff; }
+
+/* ---------- Online: live scoreboard + ranking ---------- */
+.scoreboard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5vmin;
+  justify-content: center;
+  padding: 0 0 2vmin;
+  min-height: 6vmin;
+}
+.chip {
+  font-size: 3.2vmin;
+  padding: .8vmin 2.2vmin;
+  border-radius: 3vmin;
+  background: #1b2029;
+  font-variant-numeric: tabular-nums;
+}
+.chip b { margin-left: .8vmin; }
+.chip.leader { background: #4a3c10; color: #ffd54a; }
+.chip.left { opacity: .4; text-decoration: line-through; }
+.ranking {
+  list-style: none;
+  width: 70vmin;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2vmin;
+  font-size: 4.5vmin;
+  font-variant-numeric: tabular-nums;
+}
+.ranking li { display: flex; justify-content: space-between; padding: 1.2vmin 3vmin; border-radius: 1.5vmin; background: #161a22; }
+.ranking li.me { background: #12324f; box-shadow: inset 0 0 0 2px #1f8fff; }
+.waiting { font-size: 3.5vmin; opacity: .7; align-self: center; }

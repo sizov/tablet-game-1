@@ -4,7 +4,7 @@
 const BOUNCE_MS = 90;
 
 export class Board {
-  constructor(el, { cols, rows, missPenalty = 1, shape = 'circle', colors = null, litCount = 1, onHit, onMiss, onTap }) {
+  constructor(el, { cols, rows, missPenalty = 1, shape = 'circle', colors = null, litCount = 1, rng = Math.random, onHit, onMiss, onTap }) {
     this.el = el;
     this.cols = cols;
     this.rows = rows;
@@ -12,6 +12,7 @@ export class Board {
     this.shape = shape;
     this.colors = colors; // null = use the player's color; array = random color per light
     this.lastColor = null;
+    this.rng = rng; // random source; online rounds pass a seeded one so all devices get the same lights
     this.litCount = Math.max(1, Math.min(litCount, cols * rows - 1)); // lights on at the same time
     this.onHit = onHit || (() => {});
     this.onMiss = onMiss || (() => {});
@@ -93,7 +94,7 @@ export class Board {
     this.lit.forEach((i) => used.add(this.cells[i].dataset.color));
     let options = this.colors.filter((c) => !used.has(c));
     if (options.length === 0) options = this.colors;
-    const c = options[Math.floor(Math.random() * options.length)];
+    const c = options[Math.floor(this.rng() * options.length)];
     this.lastColor = c;
     return c;
   }
@@ -133,7 +134,7 @@ export class Board {
     for (let i = 0; i < this.cells.length; i++) {
       if (!this.lit.has(i) && i !== exclude) options.push(i);
     }
-    if (options.length) this.turnOn(options[Math.floor(Math.random() * options.length)]);
+    if (options.length) this.turnOn(options[Math.floor(this.rng() * options.length)]);
   }
 
   handlePointer(e) {

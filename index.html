@@ -7,6 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>Reaction Lights</title>
   <link rel="stylesheet" href="css/style.css">
+  <!-- PeerJS: device-to-device connections for online play -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
   <!-- Main menu -->
@@ -16,7 +18,38 @@
     <p class="subtitle">Hit the light as fast as you can</p>
     <button class="btn primary" data-start="1">1 Player</button>
     <button class="btn" data-start="2">2 Players</button>
+    <button class="btn" id="open-online">Online</button>
     <p id="menu-best" class="menu-best"></p>
+  </div>
+
+  <!-- Online: create or join -->
+  <div id="online" class="screen hidden">
+    <button class="icon-btn back" data-online="back" aria-label="Back">←</button>
+    <h1>Play online</h1>
+    <label class="field">
+      <span>Your name</span>
+      <input id="online-name" type="text" maxlength="12" autocomplete="off" placeholder="Player">
+    </label>
+    <button class="btn primary" data-online="create">Create game</button>
+    <p class="or">or join with a code</p>
+    <div class="join-row">
+      <input id="join-code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" placeholder="CODE">
+      <button class="btn" data-online="join">Join</button>
+    </div>
+    <p id="online-status" class="status"></p>
+  </div>
+
+  <!-- Online: lobby -->
+  <div id="lobby" class="screen hidden">
+    <p class="lobby-label">Game code</p>
+    <div id="lobby-code" class="lobby-code">----</div>
+    <p id="lobby-hint" class="lobby-hint"></p>
+    <p id="lobby-rules" class="lobby-rules"></p>
+    <p id="lobby-count" class="lobby-count"></p>
+    <ul id="lobby-players" class="lobby-players"></ul>
+    <button id="lobby-start" class="btn primary" data-online="start">Start</button>
+    <button class="btn" data-online="leave">Leave</button>
   </div>
 
   <!-- Game (panels are built by JS) -->

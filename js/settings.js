@@ -7,6 +7,7 @@ const DEFAULTS = {
   color: 'random', // 'single' (player color) | 'random'
   lights: 2, // how many lights are on at the same time (1-4)
   touchDebug: false, // show touch markers + counters
+  name: '', // player name for online games
 };
 
 function load() {

@@ -52,9 +52,24 @@ changed independently later.
    - ✅ Settings: lights at once (1–4, default 2); default: 30 s rounds, random-colored squares
    - ✅ Touch debug overlay; hit detection by nearest cell (no dead gaps), finger-bounce filter
    - ✅ Mode: Bubble wrap (overrides shape/color; inflated bubbles to pop, synthesized pop sound)
+   - ✅ Online play (2–6 players, each on own device) — see "Online play" below
 4. ⬜ Decide: is web fast enough? (If sound latency is a problem → consider Godot)
 5. ⬜ Iterate on mechanics & graphics (more settings: duration, grid size, difficulty, themes…)
 6. ⬜ Optional: package as Android app (Capacitor) / PWA "Add to Home screen"
+
+## Online play
+- **Tech:** PeerJS (WebRTC). The free public PeerJS server only introduces devices; game messages go
+  device-to-device. No account/server of our own. Network code isolated in `js/net.js` so it can be
+  swapped for Firebase/Supabase if connections fail on some networks (mobile data, strict NATs).
+- **Topology:** star — the host holds the player list and scores and relays them (`js/online.js`).
+- **Flow:** Online → Create game (4-char code) / Join with code → lobby (up to 6) → host taps Start →
+  everyone plays on own device → live scores of others shown above the board → ranking → host can
+  Play again (same room).
+- **Fairness:** host's settings apply to everyone; shared random seed → identical light sequence
+  (exactly identical with 1 light at once; with 2–4 the order of hits makes boards drift slightly).
+  Each player gets exactly the full round on their own clock; a ~100 ms start offset doesn't matter.
+- **Records:** online high score stored separately on each device.
+- **Not handled yet:** reconnecting after a dropped connection; host migration if the host leaves.
 
 ## Testing
 ### On the Mac (VS Code)
