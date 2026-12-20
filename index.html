@@ -16,6 +16,7 @@
     <p class="subtitle">Hit the lit circle as fast as you can</p>
     <button class="btn primary" data-start="1">1 Player</button>
     <button class="btn" data-start="2">2 Players</button>
+    <p id="menu-best" class="menu-best"></p>
   </div>
 
   <!-- Game (panels are built by JS) -->
@@ -29,6 +30,20 @@
         <span>Sound</span>
         <input id="sound-toggle" type="checkbox" class="toggle">
       </label>
+      <div class="setting-row">
+        <span>Light shape</span>
+        <div class="segmented" data-setting="shape">
+          <button data-value="circle">● Circles</button>
+          <button data-value="square">■ Squares</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span>Light color</span>
+        <div class="segmented" data-setting="color">
+          <button data-value="single">Single</button>
+          <button data-value="random">Random</button>
+        </div>
+      </div>
       <button id="close-settings" class="btn primary">Close</button>
     </div>
   </div>

@@ -17,7 +17,7 @@ fast, multi-finger tapping with instant visual + sound feedback — including **
 | 2 players | Screen split top/bottom, players sit **opposite** each other; top half rotated 180°; each has own 6 × 4 grid, own score, own light |
 | Sound | Synthesized with Web Audio API (no audio files → lowest latency); different pitch per player; miss sound |
 | Debug | FPS overlay, top-left corner, always on for now |
-| Settings | Popup from main menu; one setting for now: Sound on/off (saved in localStorage) |
+| Settings | Popup from main menu: Sound on/off, Light shape (circles/squares), Light color (single/random); saved in localStorage |
 
 ## Architecture
 ```
@@ -43,7 +43,12 @@ changed independently later.
 ## Milestones
 1. ✅ Plan agreed (this file)
 2. ✅ First implementation: menu, settings popup, 1P and 2P modes, countdown, results, FPS overlay
-3. ⬜ Test on the Tab S7: responsiveness, sound latency, 2-player simultaneous tapping
+3. ✅ Test on the Tab S7: FPS stable, sound and colors good
+   - ✅ Added restart button (↻ in each player's HUD)
+   - ✅ High score per mode saved on the device; shown in HUD, results ("New record!") and menu
+   - ✅ Home button (⌂) in HUD
+   - ✅ Settings: light shape (circles — hit only inside the circle / squares — whole cell is the hit area)
+   - ✅ Settings: light color (single player color / random color per light)
 4. ⬜ Decide: is web fast enough? (If sound latency is a problem → consider Godot)
 5. ⬜ Iterate on mechanics & graphics (more settings: duration, grid size, difficulty, themes…)
 6. ⬜ Optional: package as Android app (Capacitor) / PWA "Add to Home screen"

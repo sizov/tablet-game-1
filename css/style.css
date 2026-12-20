@@ -80,9 +80,27 @@ h1 { font-size: 9vmin; letter-spacing: .03em; }
   font-variant-numeric: tabular-nums;
   padding: 0 1vmin 2vmin;
 }
-.hud .label { color: var(--lit); font-weight: 700; min-width: 20vmin; }
-.hud .score { font-size: 7vmin; font-weight: 800; }
-.hud .time  { min-width: 20vmin; text-align: right; }
+.hud-left { display: flex; align-items: center; gap: 2vmin; min-width: 40vmin; }
+.hud .label { color: var(--lit); font-weight: 700; }
+.hud .best { font-size: 3.5vmin; opacity: .7; }
+.hud .score { font-size: 7vmin; font-weight: 800; transition: color .2s; }
+.hud .score.record { color: #ffd54a; text-shadow: 0 0 2vmin rgba(255, 213, 74, .6); }
+.hud .time  { min-width: 40vmin; text-align: right; }
+.hud-btn {
+  font: inherit;
+  font-size: 5vmin;
+  line-height: 1;
+  width: 9vmin;
+  height: 9vmin;
+  border: none;
+  border-radius: 50%;
+  background: #2a3140;
+  color: inherit;
+  cursor: pointer;
+}
+.hud-btn:active { filter: brightness(1.3); transform: scale(.94); }
+.menu-best { font-size: 3.5vmin; opacity: .7; margin-top: 3vmin; min-height: 1em; }
+.result-record { font-size: 5vmin; font-weight: 800; color: #ffd54a; }
 
 .board {
   flex: 1;
@@ -141,7 +159,7 @@ h1 { font-size: 9vmin; letter-spacing: .03em; }
   background: #161a22;
   border-radius: 3vmin;
   padding: 5vmin;
-  min-width: 65vmin;
+  min-width: 80vmin;
   display: flex;
   flex-direction: column;
   gap: 4vmin;
@@ -207,3 +225,31 @@ h1 { font-size: 9vmin; letter-spacing: .03em; }
     font-size: 5vmin;
   }
 }
+
+/* ---------- Light shape: squares ---------- */
+.board.shape-square .light {
+  width: 100%;
+  height: 100%;
+  border-radius: 6cqmin;
+}
+
+/* ---------- Segmented control (settings) ---------- */
+.segmented {
+  display: flex;
+  background: #0b0d12;
+  border-radius: 2vmin;
+  padding: .8vmin;
+  gap: .8vmin;
+}
+.segmented button {
+  font: inherit;
+  font-size: 3.6vmin;
+  padding: 1.6vmin 3vmin;
+  border: none;
+  border-radius: 1.5vmin;
+  background: transparent;
+  color: inherit;
+  opacity: .6;
+  cursor: pointer;
+}
+.segmented button.active { background: #1f8fff; opacity: 1; }

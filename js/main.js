@@ -4,6 +4,7 @@ import { settings, saveSettings } from './settings.js';
 import { unlockAudio, setSoundEnabled, sounds } from './audio.js';
 import { Board } from './board.js';
 import { startFpsMeter } from './fps.js';
+import { getBest, submitScore } from './scores.js';
 
 const $ = (sel) => document.querySelector(sel);
 const menuEl = $('#menu');
@@ -17,12 +18,14 @@ let endTime = 0;
 let lastShownSec = -1;
 let rafId = 0;
 let timers = [];
+let bestAtStart = 0;
 
 // ---------- Setup ----------
 startFpsMeter($('#fps'));
 setSoundEnabled(settings.sound);
 soundToggle.checked = settings.sound;
 document.addEventListener('contextmenu', (e) => e.preventDefault());
+updateMenuBest();
 
 menuEl.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-start]');
@@ -32,7 +35,7 @@ menuEl.addEventListener('click', (e) => {
 gameEl.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
-  if (btn.dataset.action === 'again') startGame(playerCount);
+  if (btn.dataset.action === 'again' || btn.dataset.action === 'restart') startGame(playerCount);
   if (btn.dataset.action === 'menu') goToMenu();
 });
 
@@ -41,6 +44,23 @@ $('#open-settings').addEventListener('click', () => settingsEl.classList.remove(
 $('#close-settings').addEventListener('click', () => settingsEl.classList.add('hidden'));
 settingsEl.addEventListener('click', (e) => {
   if (e.target === settingsEl) settingsEl.classList.add('hidden'); // tap outside closes
+});
+// Segmented choices (shape, color): <div class="segmented" data-setting="key"><button data-value>
+function refreshSegmented() {
+  settingsEl.querySelectorAll('.segmented').forEach((group) => {
+    group.querySelectorAll('button').forEach((b) =>
+      b.classList.toggle('active', settings[group.dataset.setting] === b.dataset.value)
+    );
+  });
+}
+refreshSegmented();
+settingsEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('.segmented button');
+  if (!btn) return;
+  settings[btn.closest('.segmented').dataset.setting] = btn.dataset.value;
+  saveSettings();
+  refreshSegmented();
+  updateMenuBest(); // records depend on shape
 });
 soundToggle.addEventListener('change', () => {
   settings.sound = soundToggle.checked;
@@ -59,7 +79,12 @@ function buildPanel(index, grid, flipped) {
   panel.dataset.player = index;
   panel.innerHTML = `
     <header class="hud">
-      <span class="label">${playerCount === 1 ? 'SCORE' : 'P' + (index + 1)}</span>
+      <div class="hud-left">
+        <button class="hud-btn" data-action="menu" aria-label="Main menu">⌂</button>
+        <button class="hud-btn" data-action="restart" aria-label="Restart">↻</button>
+        ${playerCount === 2 ? `<span class="label">P${index + 1}</span>` : ''}
+        <span class="best">BEST ${bestAtStart}</span>
+      </div>
       <span class="score">0</span>
       <span class="time"></span>
     </header>
@@ -75,13 +100,15 @@ function buildPanel(index, grid, flipped) {
   p.board = new Board(panel.querySelector('.board'), {
     ...grid,
     missPenalty: CONFIG.missPenalty,
+    shape: settings.shape,
+    colors: settings.color === 'random' ? CONFIG.randomColors : null,
     onHit: (score) => {
       sounds.hit(index);
-      p.scoreEl.textContent = score;
+      showScore(p, score);
     },
     onMiss: (score) => {
       sounds.miss();
-      p.scoreEl.textContent = score;
+      showScore(p, score);
     },
   });
   return p;
@@ -93,6 +120,7 @@ function startGame(count) {
   resetRound();
 
   playerCount = count;
+  bestAtStart = getBest(currentMode());
   gameEl.innerHTML = '';
   if (count === 1) {
     players = [buildPanel(0, CONFIG.onePlayerGrid, false)];
@@ -153,6 +181,8 @@ function endGame() {
   sounds.end();
 
   const scores = players.map((p) => p.board.score);
+  const top = Math.max(...scores);
+  const isRecord = submitScore(currentMode(), top);
   showOverlays((p, i) => {
     let title, detail;
     if (playerCount === 1) {
@@ -167,6 +197,7 @@ function endGame() {
     return `
       <div class="result-title">${title}</div>
       <div class="result-score">${detail}</div>
+      ${isRecord && scores[i] === top ? '<div class="result-record">New record!</div>' : ''}
       <div class="overlay-buttons" style="visibility:hidden">
         <button class="btn primary" data-action="again">Play again</button>
         <button class="btn" data-action="menu">Menu</button>
@@ -186,6 +217,7 @@ function goToMenu() {
   gameEl.classList.add('hidden');
   gameEl.innerHTML = '';
   players = [];
+  updateMenuBest();
   menuEl.classList.remove('hidden');
 }
 
@@ -197,6 +229,22 @@ function resetRound() {
 }
 
 // ---------- Helpers ----------
+function currentMode(count = playerCount) {
+  const grid = count === 1 ? CONFIG.onePlayerGrid : CONFIG.twoPlayerGrid;
+  return { players: count, durationSec: CONFIG.durationSec, ...grid, shape: settings.shape };
+}
+
+function showScore(p, score) {
+  p.scoreEl.textContent = score;
+  p.scoreEl.classList.toggle('record', score > bestAtStart);
+}
+
+function updateMenuBest() {
+  const b1 = getBest(currentMode(1));
+  const b2 = getBest(currentMode(2));
+  $('#menu-best').textContent = b1 || b2 ? `Best — 1 player: ${b1} · 2 players: ${b2}` : '';
+}
+
 function showOverlays(render) {
   players.forEach((p, i) => {
     p.overlay.innerHTML = render(p, i);

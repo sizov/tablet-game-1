@@ -1,11 +1,14 @@
 // One player's grid of lights. Handles hit/miss logic and score.
 
 export class Board {
-  constructor(el, { cols, rows, missPenalty = 1, onHit, onMiss }) {
+  constructor(el, { cols, rows, missPenalty = 1, shape = 'circle', colors = null, onHit, onMiss }) {
     this.el = el;
     this.cols = cols;
     this.rows = rows;
     this.missPenalty = missPenalty;
+    this.shape = shape;
+    this.colors = colors; // null = use the player's color; array = random color per light
+    this.lastColor = null;
     this.onHit = onHit || (() => {});
     this.onMiss = onMiss || (() => {});
     this.score = 0;
@@ -20,6 +23,7 @@ export class Board {
 
   build() {
     this.el.innerHTML = '';
+    this.el.classList.toggle('shape-square', this.shape === 'square');
     this.el.style.gridTemplateColumns = `repeat(${this.cols}, 1fr)`;
     this.el.style.gridTemplateRows = `repeat(${this.rows}, 1fr)`;
     const count = this.cols * this.rows;
@@ -50,7 +54,28 @@ export class Board {
   setActive(i) {
     if (this.active >= 0) this.cells[this.active].classList.remove('on');
     this.active = i;
-    if (i >= 0) this.cells[i].classList.add('on');
+    if (i < 0) return;
+    if (this.colors) this.cells[i].style.setProperty('--lit', this.pickColor());
+    this.cells[i].classList.add('on');
+  }
+
+  pickColor() {
+    let c;
+    do {
+      c = this.colors[Math.floor(Math.random() * this.colors.length)];
+    } while (c === this.lastColor && this.colors.length > 1);
+    this.lastColor = c;
+    return c;
+  }
+
+  // Circles: only a touch inside the circle counts. Squares: the whole light counts.
+  isInsideLight(light, e) {
+    if (this.shape !== 'circle') return true;
+    const r = light.getBoundingClientRect();
+    const radius = r.width / 2;
+    const dx = e.clientX - (r.left + radius);
+    const dy = e.clientY - (r.top + r.height / 2);
+    return dx * dx + dy * dy <= radius * radius;
   }
 
   lightNext() {
@@ -69,6 +94,7 @@ export class Board {
     if (!cell) return; // tapped the gap between lights: ignore
     const i = Number(cell.dataset.i);
     const light = cell.firstChild;
+    if (!this.isInsideLight(light, e)) return; // next to the circle: ignore, like a gap
 
     if (i === this.active) {
       this.score += 1;
