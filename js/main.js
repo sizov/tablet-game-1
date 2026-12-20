@@ -7,6 +7,7 @@ import { Board } from './board.js';
 import { startFpsMeter } from './fps.js';
 import { getBest, submitScore } from './scores.js';
 import { VERSION } from './version.js';
+import { initViewport, initBackGuard, setBackGuard } from './viewport.js';
 import { initTouchDebug, setTouchDebug, resetTouchStats, reportTap } from './touchdebug.js';
 import { initOnline, reportScore as reportOnlineScore, leaveOnline, hostStart, isOnlineHost, escapeHtml } from './online.js';
 
@@ -32,6 +33,8 @@ let timers = [];
 let bestAtStart = 0;
 
 // ---------- Setup ----------
+initViewport();
+initBackGuard(() => showToast('Back is disabled during the game. Use ⌂ to leave.'));
 startFpsMeter($('#fps-value'));
 $('#app-version').textContent = VERSION;
 setSoundEnabled(settings.sound);
@@ -368,6 +371,16 @@ function resetRound() {
 function showScreen(name) {
   SCREENS.forEach((s) => $('#' + s).classList.toggle('hidden', s !== name));
   if (name === 'menu') updateMenuBest();
+  setBackGuard(name === 'game' || name === 'lobby'); // swipe-back must not leave a game
+}
+
+let toastTimer = 0;
+function showToast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
 }
 
 // ---------- Helpers ----------
