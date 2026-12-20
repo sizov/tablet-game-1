@@ -2,8 +2,9 @@
 const KEY = 'reaction-lights-settings';
 const DEFAULTS = {
   sound: true,
-  shape: 'circle', // 'circle' | 'square'
-  color: 'single', // 'single' (player color) | 'random'
+  shape: 'square', // 'circle' | 'square'
+  color: 'random', // 'single' (player color) | 'random'
+  lights: 2, // how many lights are on at the same time (1-4)
 };
 
 function load() {

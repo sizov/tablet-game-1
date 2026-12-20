@@ -3,10 +3,12 @@
 // doesn't compare scores from different games.
 const PREFIX = 'reaction-lights-best:';
 
-function key({ players, durationSec, cols, rows, shape }) {
+function key({ players, durationSec, cols, rows, shape, lights }) {
   // Squares are easier to hit, so they keep separate records. (Circles keep the original key.)
   const shapePart = shape && shape !== 'circle' ? `:${shape}` : '';
-  return `${PREFIX}${players}p:${durationSec}s:${cols}x${rows}${shapePart}`;
+  // More lights at once = easier, so separate records too. (1 light keeps the original key.)
+  const lightsPart = lights && lights !== 1 ? `:${lights}lights` : '';
+  return `${PREFIX}${players}p:${durationSec}s:${cols}x${rows}${shapePart}${lightsPart}`;
 }
 
 export function getBest(mode) {

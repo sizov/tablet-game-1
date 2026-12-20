@@ -1,7 +1,7 @@
 // One player's grid of lights. Handles hit/miss logic and score.
 
 export class Board {
-  constructor(el, { cols, rows, missPenalty = 1, shape = 'circle', colors = null, onHit, onMiss }) {
+  constructor(el, { cols, rows, missPenalty = 1, shape = 'circle', colors = null, litCount = 1, onHit, onMiss }) {
     this.el = el;
     this.cols = cols;
     this.rows = rows;
@@ -9,10 +9,11 @@ export class Board {
     this.shape = shape;
     this.colors = colors; // null = use the player's color; array = random color per light
     this.lastColor = null;
+    this.litCount = Math.max(1, Math.min(litCount, cols * rows - 1)); // lights on at the same time
     this.onHit = onHit || (() => {});
     this.onMiss = onMiss || (() => {});
     this.score = 0;
-    this.active = -1;
+    this.lit = new Set(); // indices of lit cells
     this.running = false;
     this.cells = [];
 
@@ -42,28 +43,43 @@ export class Board {
   start() {
     this.score = 0;
     this.running = true;
-    this.setActive(-1);
-    this.lightNext();
+    this.clearAll();
+    for (let k = 0; k < this.litCount; k++) this.lightNext();
   }
 
   stop() {
     this.running = false;
-    this.setActive(-1);
+    this.clearAll();
   }
 
-  setActive(i) {
-    if (this.active >= 0) this.cells[this.active].classList.remove('on');
-    this.active = i;
-    if (i < 0) return;
-    if (this.colors) this.cells[i].style.setProperty('--lit', this.pickColor());
-    this.cells[i].classList.add('on');
+  clearAll() {
+    this.lit.forEach((i) => this.turnOff(i));
   }
 
+  turnOn(i) {
+    const cell = this.cells[i];
+    if (this.colors) {
+      const color = this.pickColor();
+      cell.dataset.color = color;
+      cell.style.setProperty('--lit', color);
+    }
+    cell.classList.add('on');
+    this.lit.add(i);
+  }
+
+  turnOff(i) {
+    this.cells[i].classList.remove('on');
+    delete this.cells[i].dataset.color;
+    this.lit.delete(i);
+  }
+
+  // Random color, different from the previous one and from lights that are currently on (when possible).
   pickColor() {
-    let c;
-    do {
-      c = this.colors[Math.floor(Math.random() * this.colors.length)];
-    } while (c === this.lastColor && this.colors.length > 1);
+    const used = new Set([this.lastColor]);
+    this.lit.forEach((i) => used.add(this.cells[i].dataset.color));
+    let options = this.colors.filter((c) => !used.has(c));
+    if (options.length === 0) options = this.colors;
+    const c = options[Math.floor(Math.random() * options.length)];
     this.lastColor = c;
     return c;
   }
@@ -78,13 +94,13 @@ export class Board {
     return dx * dx + dy * dy <= radius * radius;
   }
 
-  lightNext() {
-    const n = this.cells.length;
-    let i;
-    do {
-      i = Math.floor(Math.random() * n);
-    } while (i === this.active && n > 1);
-    this.setActive(i);
+  // Turns on a random unlit cell, never the one just hit (exclude).
+  lightNext(exclude = -1) {
+    const options = [];
+    for (let i = 0; i < this.cells.length; i++) {
+      if (!this.lit.has(i) && i !== exclude) options.push(i);
+    }
+    if (options.length) this.turnOn(options[Math.floor(Math.random() * options.length)]);
   }
 
   handlePointer(e) {
@@ -96,13 +112,14 @@ export class Board {
     const light = cell.firstChild;
     if (!this.isInsideLight(light, e)) return; // next to the circle: ignore, like a gap
 
-    if (i === this.active) {
+    if (this.lit.has(i)) {
       this.score += 1;
+      this.turnOff(i);
       light.animate(
         [{ transform: 'scale(1.18)', background: '#ffffff' }, { transform: 'scale(1)' }],
         { duration: 140, easing: 'ease-out' }
       );
-      this.lightNext();
+      this.lightNext(i);
       this.onHit(this.score);
     } else {
       this.score = Math.max(0, this.score - this.missPenalty);

@@ -12,12 +12,12 @@ fast, multi-finger tapping with instant visual + sound feedback — including **
 | Orientation | Portrait only |
 | Hit registration | On **touch-down** (`pointerdown`), not on release |
 | Miss (tap unlit light) | Costs 1 point (score never goes below 0) |
-| Round length | 60 seconds, preceded by a 3-2-1 countdown |
+| Round length | 30 seconds, preceded by a 3-2-1 countdown |
 | 1 player | Full screen, grid 4 columns × 6 rows |
 | 2 players | Screen split top/bottom, players sit **opposite** each other; top half rotated 180°; each has own 6 × 4 grid, own score, own light |
 | Sound | Synthesized with Web Audio API (no audio files → lowest latency); different pitch per player; miss sound |
 | Debug | FPS overlay, top-left corner, always on for now |
-| Settings | Popup from main menu: Sound on/off, Light shape (circles/squares), Light color (single/random); saved in localStorage |
+| Settings | Popup from main menu: Sound on/off, Light shape (circles/squares), Light color (single/random), Lights at once (1–4); saved in localStorage |
 
 ## Architecture
 ```
@@ -49,6 +49,7 @@ changed independently later.
    - ✅ Home button (⌂) in HUD
    - ✅ Settings: light shape (circles — hit only inside the circle / squares — whole cell is the hit area)
    - ✅ Settings: light color (single player color / random color per light)
+   - ✅ Settings: lights at once (1–4, default 2); default: 30 s rounds, random-colored squares
 4. ⬜ Decide: is web fast enough? (If sound latency is a problem → consider Godot)
 5. ⬜ Iterate on mechanics & graphics (more settings: duration, grid size, difficulty, themes…)
 6. ⬜ Optional: package as Android app (Capacitor) / PWA "Add to Home screen"

@@ -49,7 +49,7 @@ settingsEl.addEventListener('click', (e) => {
 function refreshSegmented() {
   settingsEl.querySelectorAll('.segmented').forEach((group) => {
     group.querySelectorAll('button').forEach((b) =>
-      b.classList.toggle('active', settings[group.dataset.setting] === b.dataset.value)
+      b.classList.toggle('active', String(settings[group.dataset.setting]) === b.dataset.value)
     );
   });
 }
@@ -57,10 +57,11 @@ refreshSegmented();
 settingsEl.addEventListener('click', (e) => {
   const btn = e.target.closest('.segmented button');
   if (!btn) return;
-  settings[btn.closest('.segmented').dataset.setting] = btn.dataset.value;
+  const value = btn.dataset.value;
+  settings[btn.closest('.segmented').dataset.setting] = /^\d+$/.test(value) ? Number(value) : value;
   saveSettings();
   refreshSegmented();
-  updateMenuBest(); // records depend on shape
+  updateMenuBest(); // records depend on shape and number of lights
 });
 soundToggle.addEventListener('change', () => {
   settings.sound = soundToggle.checked;
@@ -102,6 +103,7 @@ function buildPanel(index, grid, flipped) {
     missPenalty: CONFIG.missPenalty,
     shape: settings.shape,
     colors: settings.color === 'random' ? CONFIG.randomColors : null,
+    litCount: settings.lights,
     onHit: (score) => {
       sounds.hit(index);
       showScore(p, score);
@@ -231,7 +233,7 @@ function resetRound() {
 // ---------- Helpers ----------
 function currentMode(count = playerCount) {
   const grid = count === 1 ? CONFIG.onePlayerGrid : CONFIG.twoPlayerGrid;
-  return { players: count, durationSec: CONFIG.durationSec, ...grid, shape: settings.shape };
+  return { players: count, durationSec: CONFIG.durationSec, ...grid, shape: settings.shape, lights: settings.lights };
 }
 
 function showScore(p, score) {

@@ -13,7 +13,7 @@
   <div id="menu" class="screen">
     <button id="open-settings" class="icon-btn" aria-label="Settings">⚙</button>
     <h1>Reaction Lights</h1>
-    <p class="subtitle">Hit the lit circle as fast as you can</p>
+    <p class="subtitle">Hit the light as fast as you can</p>
     <button class="btn primary" data-start="1">1 Player</button>
     <button class="btn" data-start="2">2 Players</button>
     <p id="menu-best" class="menu-best"></p>
@@ -42,6 +42,15 @@
         <div class="segmented" data-setting="color">
           <button data-value="single">Single</button>
           <button data-value="random">Random</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span>Lights at once</span>
+        <div class="segmented" data-setting="lights">
+          <button data-value="1">1</button>
+          <button data-value="2">2</button>
+          <button data-value="3">3</button>
+          <button data-value="4">4</button>
         </div>
       </div>
       <button id="close-settings" class="btn primary">Close</button>
